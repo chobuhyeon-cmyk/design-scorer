@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>디자인 채점기</title>
+<meta name="claude:search" content="디자인 이미지를 올리면 대비, 색 조화, 균형, 여백, 복잡도, 정렬, 위계 일곱 항목을 픽셀 측정으로 채점하고 가중 평균으로 총점과 등급을 내는 웹앱입니다. 배경에는 일곱 색이 좌우 대칭으로 번져 있고, 점수 영역은 흑백과 빨강 하나로 된 모더니즘 스타일이며, 라이트 모드와 다크 모드를 버튼으로 바꿀 수 있습니다. 인쇄 교정지처럼 생긴 화면에 측정 결과를 겹쳐 보여 주고, 항목별 가중치를 조절하고 이전 채점 기록과 비교할 수 있습니다. 디자인 평가기, 디자인 점수 계산기.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool: a measuring instrument, exact and calm
+   IDEA a printer's proof sheet: the design sits on paper with crop marks and a colour control strip, graded like a press check
+   PICTURE the uploaded design itself, with switchable measurement overlays (edges, weight centre, empty space, grid lines, focal heat)
+   COLOUR background: seven hues glowing in mirrored pairs; content: modernist white panels, black ink, one signal red for scores under 60
+   TYPE Archivo 800 for figures + IBM Plex Sans KR for text
+   LAYOUT laptop: proof left ~58%, seven-petal score rose and seven bars right; below, detail cards, weights, history. phone: title, proof, score, rest */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121315);--ink:light-dark(#141414,#f1f1ee);--mute:light-dark(#5a5a5a,#a9a9a6);--line:light-dark(#e4e2dc,#2d2e32);--panel:light-dark(#f7f5f0,#1a1b1e);--mag:light-dark(#e2231a,#ff5c4d);
+--c0:light-dark(#e04f5f,#ff7383);--c1:light-dark(#ee8a2a,#ffa850);--c2:light-dark(#e0b21c,#f5cd45);--c3:light-dark(#36a86d,#5cd192);--c4:light-dark(#1d9cbf,#4cc3e3);--c5:light-dark(#4a6ee0,#7d9bff);--c6:light-dark(#9257d6,#b98bf2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+radial-gradient(42% 38% at 6% 8%,color-mix(in srgb,var(--c0) 42%,transparent),transparent 72%),
+radial-gradient(42% 38% at 94% 8%,color-mix(in srgb,var(--c2) 46%,transparent),transparent 72%),
+radial-gradient(34% 30% at 50% 48%,color-mix(in srgb,var(--c1) 24%,transparent),transparent 72%),
+radial-gradient(40% 36% at 4% 58%,color-mix(in srgb,var(--c3) 36%,transparent),transparent 72%),
+radial-gradient(40% 36% at 96% 58%,color-mix(in srgb,var(--c4) 36%,transparent),transparent 72%),
+radial-gradient(46% 38% at 22% 102%,color-mix(in srgb,var(--c5) 36%,transparent),transparent 72%),
+radial-gradient(46% 38% at 78% 102%,color-mix(in srgb,var(--c6) 36%,transparent),transparent 72%),
+var(--bg)}
+.panel{background:var(--bg);border-top:3px solid var(--ink);padding:clamp(16px,2.4vw,28px);box-shadow:0 14px 40px -24px rgb(0 0 0/.35)}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.num{font-family:Archivo,"IBM Plex Sans KR",sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+header.band{padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px}
+h1{font-size:clamp(32px,4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.sub{margin:8px 0 0;color:var(--mute);max-width:60ch}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button,.file{font:500 15px/1 "IBM Plex Sans KR",sans-serif;min-height:44px;padding:0 18px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+button:hover,.file:hover{background:var(--panel)}
+button:focus-visible,.file:focus-within,input:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.primary{background:var(--ink);color:var(--bg)}
+.primary:hover{background:color-mix(in srgb,var(--ink) 85%,var(--mag))}
+.ti{width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;background:linear-gradient(90deg,currentColor 50%,transparent 50%);flex:none}
+body,.panel,.card,.sheet{transition:background-color .25s,color .25s}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:stretch}
+.sheet{position:relative;background:var(--panel);padding:28px 28px 18px;border:1px solid var(--line)}
+.sheet::before,.sheet::after{content:"";position:absolute;width:18px;height:18px;border:0 solid var(--ink);pointer-events:none}
+.sheet::before{left:8px;top:8px;border-left-width:1px;border-top-width:1px}
+.sheet::after{right:8px;bottom:8px;border-right-width:1px;border-bottom-width:1px}
+.stage{position:relative;display:grid;place-items:center;min-height:300px;max-height:62vh}
+#view{display:block;max-width:100%;box-shadow:0 1px 0 var(--line),0 8px 24px -14px rgb(0 0 0/.35)}
+.drop{position:absolute;inset:0;border:2px dashed var(--mag);background:color-mix(in srgb,var(--mag) 10%,transparent);display:none;place-items:center;font-weight:700;color:var(--mag);z-index:2}
+body.dragging .drop{display:grid}
+.strip{display:flex;align-items:center;gap:14px;margin-top:16px;flex-wrap:wrap;justify-content:space-between}
+.bars{display:flex;gap:2px}
+.bars i{width:16px;height:12px;display:block}
+.meta{font-size:13px;color:var(--mute)}
+.ov{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.ov button{min-height:36px;padding:0 12px;font-size:14px;border-width:1px;border-color:var(--line)}
+.ov button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ovnote{font-size:14px;color:var(--mute);margin:8px 0 0;min-height:1.5em}
+.score{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:end;border-bottom:3px solid var(--ink);padding-bottom:14px}
+.big{font-size:clamp(84px,10vw,136px);line-height:.82;letter-spacing:-.05em}
+.grade{justify-self:start;display:grid;place-items:center;width:56px;height:56px;background:var(--ink);color:var(--bg);font-size:30px;margin-bottom:4px}
+.verdict{grid-column:1/-1;margin:14px 0 0;font-size:17px;font-weight:500;text-wrap:pretty}
+.rows{list-style:none;margin:6px 0 0;padding:0}
+.rows li{display:grid;grid-template-columns:4.6em minmax(0,1fr) 2.6em 3.4em;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.rows .lab{font-weight:500;white-space:nowrap}
+.track{height:12px;background:var(--panel);position:relative;border:1px solid var(--line)}
+.track{border:0;background:transparent;border-left:1px solid var(--ink);height:10px}
+.track::after{content:"";position:absolute;left:60%;top:-4px;bottom:-4px;border-left:1px dashed var(--mute)}
+.track b{position:absolute;inset:0 auto 0 0;background:var(--ink);transition:width .5s ease}
+.track.low b{background:var(--mag)}
+.rows .v.low{color:var(--mag)}
+.rows .v{text-align:right;font-size:18px}
+.rows .wt{text-align:right;font-size:13px;color:var(--mute);white-space:nowrap}
+.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.01em;margin:0 0 6px}
+.lead{margin:0 0 22px;color:var(--mute);max-width:70ch}
+.alt{background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.card{background:var(--bg);border-top:3px solid var(--ink);padding:14px 18px 16px;box-shadow:0 10px 30px -20px rgb(0 0 0/.3)}
+.card h3{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h3 .num{font-size:34px;letter-spacing:-.03em}
+.card h3 .num.low{color:var(--mag)}
+.card h3 small{font:500 13px "IBM Plex Sans KR",sans-serif;color:var(--mag);margin-right:auto}
+.card p{margin:6px 0 0;font-size:15px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:12px 0 0;font-size:14px}
+.card dt{color:var(--mute)}
+.card dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.card .tip{color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:8px;margin-top:12px}
+.sw{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}
+.sw span{height:26px;min-width:26px;border:1px solid var(--line)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,4vw,56px)}
+.preset{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.preset button{min-height:38px;font-size:14px;border-width:1px}
+.wrow{display:grid;grid-template-columns:4.6em minmax(0,1fr) 2.8em;gap:12px;align-items:center;min-height:44px}
+input[type=range]{width:100%;accent-color:var(--mag);height:28px}
+.wrow output{text-align:right;font-variant-numeric:tabular-nums}
+.hist{width:100%;border-collapse:collapse;font-size:15px}
+.hist th{text-align:left;font-weight:500;color:var(--mute);font-size:13px;border-bottom:1px solid var(--ink);padding:6px 6px}
+.hist td{border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:middle}
+.hist img{width:44px;height:44px;object-fit:cover;display:block;border:1px solid var(--line)}
+.hist .t{text-align:right;font-size:20px}
+.mini{display:flex;gap:2px;align-items:end;height:30px}
+.mini i{width:7px;background:var(--ink);display:block}
+.mini i.l{background:var(--mag)}
+.wrow label{white-space:nowrap}
+.wrow input{accent-color:var(--ink)}
+.alt{background:transparent}
+.ov button{background:var(--bg)}
+.hist .x{min-height:36px;padding:0 10px;font-size:13px;border-width:1px;border-color:var(--line)}
+.empty{color:var(--mute);padding:18px 0}
+.scroll{overflow-x:auto}
+footer{font-size:14px;color:var(--mute)}
+footer p{max-width:80ch;margin:0 0 8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:900px){.main,.two{grid-template-columns:minmax(0,1fr)}.stage{max-height:none}}
+@media(max-width:600px){.sheet{padding:22px 14px 14px}.rows li{grid-template-columns:4.2em minmax(0,1fr) 2.4em}.rows .wt{display:none}.hist .mini{display:none}}
+@media(prefers-reduced-motion:reduce){.track b,body,.panel,.card,.sheet{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap top">
+  <div>
+    <h1>디자인 채점기</h1>
+    <p class="sub">이미지를 올리면 일곱 항목을 픽셀 단위로 측정해 점수를 매기고, 가중 평균으로 총점을 냅니다. 끌어 놓기와 붙여넣기(Ctrl+V)도 됩니다.</p>
+  </div>
+  <div class="btns">
+    <label class="file primary">이미지 올리기<input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp"></label>
+    <button id="copy" type="button">결과 복사</button>
+    <button id="theme" type="button" aria-pressed="false"><span class="ti" aria-hidden="true"></span><span id="themeLabel">다크 모드</span></button>
+  </div>
+</div></header>
+
+<section class="band"><div class="wrap main">
+  <div class="panel">
+    <div class="sheet">
+      <div class="stage" id="stage"><canvas id="view" width="10" height="10" aria-label="분석 중인 디자인"></canvas><div class="drop">여기에 놓으면 채점합니다</div></div>
+      <div class="strip">
+        <div class="bars" aria-hidden="true"><i style="background:#111"></i><i style="background:#333"></i><i style="background:#555"></i><i style="background:#777"></i><i style="background:#999"></i><i style="background:#bbb"></i><i style="background:#ddd"></i><i style="background:var(--mag)"></i></div>
+        <span class="meta" id="fname">—</span>
+      </div>
+    </div>
+    <div class="ov" id="ov" role="group" aria-label="측정 겹쳐 보기"></div>
+    <p class="ovnote" id="ovnote"></p>
+  </div>
+  <div class="panel">
+    <div class="score">
+      <div class="big num" id="total">—</div>
+      <div class="grade num" id="grade">–</div>
+      <p class="verdict" id="verdict"></p>
+    </div>
+    <ul class="rows" id="rows"></ul>
+    <p class="hint">빨간 막대는 60점 미만 항목이고, 점선은 60점 기준선입니다. 오른쪽 숫자는 현재 가중치입니다.</p>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>항목별 측정값</h2>
+  <p class="lead">모든 점수는 같은 이미지에 대해 항상 같은 값이 나오는 계산입니다. 각 카드에 무엇을 쟀고 어떤 기준으로 점수로 바꿨는지 적었습니다.</p>
+  <div class="cards" id="cards"></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div class="panel">
+    <h2>가중치</h2>
+    <p class="lead">용도에 따라 중요한 항목이 다릅니다. 총점은 항목 점수의 가중 평균입니다.</p>
+    <div class="preset" id="preset"></div>
+    <div id="weights"></div>
+  </div>
+  <div class="panel">
+    <h2>채점 기록</h2>
+    <p class="lead">이 브라우저에만 저장됩니다. 가중치를 바꾸면 기록의 총점도 다시 계산됩니다.</p>
+    <div class="scroll"><table class="hist"><thead><tr><th></th><th>이름</th><th>항목</th><th style="text-align:right">총점</th><th></th></tr></thead><tbody id="hist"></tbody></table></div>
+  </div>
+</div></section>
+
+<footer class="band alt"><div class="wrap panel">
+  <p>이 도구가 재는 것은 대비, 배색, 무게 배치, 여백, 밀도, 정렬, 초점처럼 이미지에서 숫자로 셀 수 있는 형식적 특성입니다. 콘셉트, 메시지, 브랜드 적합성, 글의 내용은 평가하지 않습니다. 의도적으로 비대칭이거나 꽉 찬 디자인은 낮게 나올 수 있으니 가중치로 조정하세요.</p>
+  <p>이미지는 브라우저 안에서만 분석되며 어디로도 전송되지 않습니다. 처음 보이는 그림은 예시로 그린 포스터입니다.</p>
+</div></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const CATS=[
+ {k:'contrast',n:'대비',m:'가장 밝은 주요 색과 가장 어두운 주요 색의 WCAG 명도 대비(70%)와 전체 밝기 표준편차(30%).',tip:'글자와 배경의 명도 차이를 4.5:1 이상으로 벌리세요.'},
+ {k:'color',n:'색 조화',m:'면적 3% 이상인 주요 색의 개수(45%)와, 유채색들이 단색·유사·보색·분할보색·삼각 배색 틀에서 벗어난 정도(55%).',tip:'주요 색을 2–5개로 줄이고 색상환에서 한 가지 관계로 묶으세요.'},
+ {k:'balance',n:'균형',m:'배경색과의 차이와 윤곽으로 구한 시각적 무게의 중심이 화면 정중앙에서 떨어진 거리.',tip:'무거운 요소 반대편에 작은 요소나 진한 색을 두어 무게를 맞추세요.'},
+ {k:'space',n:'여백',m:'화면을 칸으로 나눠, 윤곽과 밝기 변화가 거의 없는 칸의 비율. 35–60%를 만점 구간으로 봅니다.',tip:'요소 사이 간격과 바깥 여백을 늘리거나, 요소 수를 줄이세요.'},
+ {k:'complex',n:'복잡도',m:'윤곽(가장자리) 픽셀이 차지하는 비율. 3–12%를 만점 구간으로 봅니다.',tip:'질감, 장식, 작은 글자를 덜어 화면을 단순하게 만드세요.'},
+ {k:'align',n:'정렬',m:'세로 윤곽이 몇 개의 열에, 가로 윤곽이 몇 개의 행에 몰려 있는지. 상위 6% 선에 모인 비율.',tip:'요소의 왼쪽 끝과 위아래 기준선을 같은 그리드 선에 맞추세요.'},
+ {k:'focus',n:'위계',m:'칸마다 주변과 다른 정도(색 차이와 윤곽)를 구해, 가장 두드러진 상위 4% 칸이 평균의 몇 배인지.',tip:'가장 중요한 요소 하나를 확실히 크게, 진하게 만드세요.'}
+];
+const PRESETS={'기본':[1,1,1,1,1,1,1],'웹·UI':[1.5,.8,.8,1,1,1.6,1.2],'포스터':[1.2,1.4,1,.8,.7,.8,1.6],'미니멀':[1,1.2,1,1.6,1.4,1.2,1]};
+const OVS=[['none','원본',''],['edge','윤곽','분홍 점이 윤곽으로 잡힌 픽셀입니다. 복잡도와 정렬 계산에 쓰입니다.'],['weight','무게중심','회색 십자가 화면 중앙, 분홍 점이 시각적 무게의 중심입니다.'],['space','여백','파란 칸이 비어 있다고 판단된 칸입니다.'],['align','정렬선','분홍 선은 윤곽이 많이 모인 열과 행입니다. 선이 적고 진할수록 정렬이 좋습니다.'],['focus','초점','진한 분홍일수록 눈에 띄는 칸이고, 원이 가장 강한 초점입니다.']];
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let weights=LS.get('dsc-weights-v1',PRESETS['기본'].slice());
+if(!Array.isArray(weights)||weights.length!==7)weights=PRESETS['기본'].slice();
+let hist=LS.get('dsc-history-v1',[]);if(!Array.isArray(hist))hist=[];
+let cur=null,src=null,ov='none',name='예시 포스터';
+const clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const lerp=(pts,x)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++){if(x<=pts[i][0]){const[a,b]=pts[i-1],[c,d]=pts[i];return b+(d-b)*(x-a)/(c-a)}}return pts[pts.length-1][1]};
+const lin=c=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4};
+const relL=([r,g,b])=>.2126*lin(r)+.7152*lin(g)+.0722*lin(b);
+const cdist=(a,b)=>{const rm=(a[0]+b[0])/2,dr=a[0]-b[0],dg=a[1]-b[1],db=a[2]-b[2];return Math.sqrt((2+rm/256)*dr*dr+4*dg*dg+(2+(255-rm)/256)*db*db)/3};
+const hex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const hue=([r,g,b])=>{const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;if(!d)return 0;let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;return (h*60+360)%360};
+const hd=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function analyze(img){
+  const sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;
+  const sc=Math.min(1,320/Math.max(sw,sh)),w=Math.max(16,Math.round(sw*sc)),h=Math.max(16,Math.round(sh*sc)),N=w*h;
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+  const cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(img,0,0,w,h);
+  const d=cx.getImageData(0,0,w,h).data,Y=new Float32Array(N);
+  for(let i=0;i<N;i++)Y[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+  const GX=new Float32Array(N),GY=new Float32Array(N),E=new Uint8Array(N);let ec=0;
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x;
+    const gx=Y[i-w+1]+2*Y[i+1]+Y[i+w+1]-Y[i-w-1]-2*Y[i-1]-Y[i+w-1];
+    const gy=Y[i+w-1]+2*Y[i+w]+Y[i+w+1]-Y[i-w-1]-2*Y[i-w]-Y[i-w+1];
+    GX[i]=gx;GY[i]=gy;if(Math.hypot(gx,gy)/4>30){E[i]=1;ec++}}
+  const inner=(w-2)*(h-2),rho=ec/inner;
+  // palette: k-means++ with fixed seed
+  const step=Math.max(1,Math.floor(N/5000)),P=[];for(let i=0;i<N;i+=step)P.push([d[i*4],d[i*4+1],d[i*4+2]]);
+  let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const K=8,C=[P[Math.floor(rnd()*P.length)].slice()];
+  while(C.length<K){const ds=P.map(p=>Math.min(...C.map(c=>cdist(p,c)))**2),t=ds.reduce((a,b)=>a+b,0);if(!t)break;let r=rnd()*t,j=0;while((r-=ds[j])>0&&j<P.length-1)j++;C.push(P[j].slice())}
+  let A=new Int32Array(P.length);
+  for(let it=0;it<12;it++){const S=C.map(()=>[0,0,0,0]);
+    P.forEach((p,i)=>{let b=0,bd=1e9;C.forEach((c,j)=>{const q=cdist(p,c);if(q<bd){bd=q;b=j}});A[i]=b;S[b][0]+=p[0];S[b][1]+=p[1];S[b][2]+=p[2];S[b][3]++});
+    S.forEach((s,j)=>{if(s[3])C[j]=[s[0]/s[3],s[1]/s[3],s[2]/s[3]]})}
+  let cl=C.map((c,j)=>({c,s:0})).map((o,j)=>{o.s=A.filter(a=>a===j).length/P.length;return o}).filter(o=>o.s>0).sort((a,b)=>b.s-a.s);
+  const merged=[];cl.forEach(o=>{const m=merged.find(q=>cdist(q.c,o.c)<22);if(m){const t=m.s+o.s;m.c=m.c.map((v,i)=>(v*m.s+o.c[i]*o.s)/t);m.s=t}else merged.push({c:o.c.slice(),s:o.s})});
+  const pal=merged.sort((a,b)=>b.s-a.s),sig=pal.filter(o=>o.s>=.03);
+  // 1 contrast
+  const lum=sig.map(o=>relL(o.c)),Lmax=Math.max(...lum),Lmin=Math.min(...lum),ratio=(Lmax+.05)/(Lmin+.05);
+  let my=0;for(let i=0;i<N;i++)my+=Y[i];my/=N;let vy=0;for(let i=0;i<N;i++)vy+=(Y[i]-my)**2;const rms=Math.sqrt(vy/N)/255;
+  const sContrast=.7*lerp([[1,0],[2,30],[3,50],[4.5,75],[7,92],[12,100]],ratio)+.3*clamp(rms/.28*100);
+  // 2 colour
+  const chrom=sig.filter(o=>{const mx=Math.max(...o.c),mn=Math.min(...o.c);return mx-mn>38&&mx>40});
+  const TPL={'단색·유사':[0],'보색':[0,180],'분할보색':[0,150,210],'삼각':[0,120,240]};
+  let best={dev:0,name:'무채색 위주'};
+  if(chrom.length>1){best={dev:1e9,name:''};const tw=chrom.reduce((a,o)=>a+o.s,0);
+    for(const[nm,offs]of Object.entries(TPL))for(let th=0;th<360;th+=2){let dv=0;chrom.forEach(o=>{const hh=hue(o.c);dv+=o.s*Math.max(0,Math.min(...offs.map(t=>hd(hh,th+t)))-22)});dv/=tw;if(dv<best.dev-.01)best={dev:dv,name:nm}}}
+  else if(chrom.length===1)best={dev:0,name:'단색'};
+  const n=sig.length,sizeS=lerp([[1,55],[2,100],[5,100],[6,82],[7,64],[8,45]],n),harm=clamp(100-best.dev*3);
+  const sColor=.45*sizeS+.55*harm;
+  // 3 balance
+  const bg=pal[0].c;let mw=0,mx=0,mY=0,L=0,Rr=0,T=0,Bt=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,q=Math.min(1,cdist([d[i*4],d[i*4+1],d[i*4+2]],bg)/120)*.7+E[i]*.3;mw+=q;mx+=q*x;mY+=q*y;if(x<w/2)L+=q;else Rr+=q;if(y<h/2)T+=q;else Bt+=q}
+  const comX=mw?mx/mw/(w-1):.5,comY=mw?mY/mw/(h-1):.5,off=Math.hypot(comX-.5,comY-.5)/.5;
+  const sBalance=mw?clamp(100-off*170):70;
+  // cells
+  const cs=Math.max(4,Math.round(Math.max(w,h)/24)),cw=Math.ceil(w/cs),ch=Math.ceil(h/cs),cells=[];
+  const gm=[0,0,0];for(let i=0;i<N;i++){gm[0]+=d[i*4];gm[1]+=d[i*4+1];gm[2]+=d[i*4+2]}gm.forEach((v,i)=>gm[i]=v/N);
+  for(let r=0;r<ch;r++)for(let c=0;c<cw;c++){let e=0,k=0,sy=0,sy2=0;const mc=[0,0,0];
+    for(let y=r*cs;y<Math.min(h,(r+1)*cs);y++)for(let x=c*cs;x<Math.min(w,(c+1)*cs);x++){const i=y*w+x;e+=E[i];k++;sy+=Y[i];sy2+=Y[i]*Y[i];mc[0]+=d[i*4];mc[1]+=d[i*4+1];mc[2]+=d[i*4+2]}
+    mc.forEach((v,i)=>mc[i]=v/k);const ed=e/k,sd=Math.sqrt(Math.max(0,sy2/k-(sy/k)**2));
+    cells.push({r,c,empty:ed<.02&&sd<7,sal:cdist(mc,gm)/150+ed*1.5,mc})}
+  const spaceR=cells.filter(o=>o.empty).length/cells.length;
+  const sSpace=spaceR<.35?lerp([[0,0],[.1,25],[.35,100]],spaceR):lerp([[.6,100],[.85,55],[1,10]],spaceR);
+  // 5 complexity
+  const sComplex=rho<.03?lerp([[0,45],[.03,100]],rho):lerp([[.12,100],[.2,60],[.35,15],[.5,0]],rho);
+  // 6 alignment
+  const colV=new Float32Array(w),rowH=new Float32Array(h);
+  for(let i=0;i<N;i++)if(E[i]){const ax=Math.abs(GX[i]),ay=Math.abs(GY[i]);if(ax>ay*1.5)colV[i%w]++;else if(ay>ax*1.5)rowH[Math.floor(i/w)]++}
+  const conc=a=>{const t=a.reduce((p,q)=>p+q,0);if(t<15)return{c:null,t};const s=[...a].sort((p,q)=>q-p),k=Math.max(2,Math.round(a.length*.06));return{c:s.slice(0,k).reduce((p,q)=>p+q,0)/t,t}};
+  const peaks=a=>{const m=a.reduce((p,q)=>p+q,0)/a.length,out=[];for(let i=0;i<a.length;i++){if(a[i]>m*4&&a[i]>=(a[i-1]||0)&&a[i]>=(a[i+1]||0)&&!out.some(o=>Math.abs(o.i-i)<3))out.push({i,v:a[i]})}return out.sort((p,q)=>q.v-p.v).slice(0,7)};
+  const cv1=conc(colV),ch1=conc(rowH);const parts=[cv1,ch1].filter(o=>o.c!==null),tt=parts.reduce((a,o)=>a+o.t,0);
+  const alc=parts.length?parts.reduce((a,o)=>a+o.c*o.t,0)/tt:null;
+  const sAlign=alc===null?70:clamp(lerp([[.08,0],[.2,45],[.35,80],[.5,100]],alc));
+  // 7 hierarchy
+  const sv=cells.map(o=>o.sal).sort((a,b)=>b-a),topK=Math.max(1,Math.round(sv.length*.04)),meanS=sv.reduce((a,b)=>a+b,0)/sv.length;
+  const fr=meanS>.001?sv.slice(0,topK).reduce((a,b)=>a+b,0)/topK/meanS:1;
+  const sFocus=clamp(lerp([[1,0],[1.6,35],[2.4,70],[3.4,100]],fr));
+  const fc=cells.reduce((a,o)=>o.sal>a.sal?o:a,cells[0]);
+  const scores=[sContrast,sColor,sBalance,sSpace,sComplex,sAlign,sFocus].map(v=>Math.round(v));
+  return {w,h,E,cells,cs,cw,ch,pal,sig,scores,colPk:peaks(colV),rowPk:peaks(rowH),comX,comY,fc,
+    raw:[
+      [['명도 대비',ratio.toFixed(2)+':1'],['밝기 표준편차',(rms*100).toFixed(1)+'%'],['WCAG 본문 기준',ratio>=4.5?'통과':'미달']],
+      [['주요 색 수',n+'개'],['맞는 배색 틀',best.name||'없음'],['틀 이탈',best.dev.toFixed(1)+'°']],
+      [['중심 이탈',(off*50).toFixed(1)+'%'],['좌 : 우',mw?Math.round(L/mw*100)+' : '+Math.round(Rr/mw*100):'—'],['위 : 아래',mw?Math.round(T/mw*100)+' : '+Math.round(Bt/mw*100):'—']],
+      [['빈 칸 비율',(spaceR*100).toFixed(0)+'%'],['적정 구간','35–60%'],['측정 칸',cw+' × '+ch]],
+      [['윤곽 밀도',(rho*100).toFixed(1)+'%'],['적정 구간','3–12%'],['분석 해상도',w+' × '+h]],
+      [['상위 선 집중도',alc===null?'윤곽 부족':(alc*100).toFixed(0)+'%'],['뚜렷한 세로선',peaks(colV).length+'개'],['뚜렷한 가로선',peaks(rowH).length+'개']],
+      [['초점 강도',fr.toFixed(2)+'배'],['초점 위치',['위','가운데','아래'][Math.min(2,Math.floor(fc.r/ch*3))]+' '+['왼쪽','가운데','오른쪽'][Math.min(2,Math.floor(fc.c/cw*3))]],['기준','3.4배 이상 만점']]
+    ]};
+}
+const totalOf=s=>{const t=weights.reduce((a,b)=>a+b,0);return t?Math.round(s.reduce((a,v,i)=>a+v*weights[i],0)/t):0};
+const ga=w=>w+((w.charCodeAt(w.length-1)-0xAC00)%28?'이':'가');
+const gradeOf=t=>t>=90?'S':t>=80?'A':t>=70?'B':t>=60?'C':'D';
+
+function draw(){
+  if(!src||!cur)return;const v=$('#view'),st=$('#stage');
+  const maxW=st.clientWidth,maxH=Math.max(260,Math.min(window.innerHeight*.62,maxW*1.25));
+  const sc=Math.min(maxW/cur.w,maxH/cur.h),W=Math.round(cur.w*sc),H=Math.round(cur.h*sc),dpr=window.devicePixelRatio||1;
+  v.width=W*dpr;v.height=H*dpr;v.style.width=W+'px';v.style.height=H+'px';
+  const x=v.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.drawImage(src,0,0,W,H);
+  const k=W/cur.w,MAG='#e2007a';
+  if(ov!=='none'){x.fillStyle=isDark()?'rgba(18,19,21,.55)':'rgba(255,255,255,.55)';x.fillRect(0,0,W,H)}
+  if(ov==='edge'){const id=new ImageData(cur.w,cur.h);for(let i=0;i<cur.E.length;i++)if(cur.E[i]){id.data[i*4]=226;id.data[i*4+2]=122;id.data[i*4+3]=255}
+    const t=document.createElement('canvas');t.width=cur.w;t.height=cur.h;t.getContext('2d').putImageData(id,0,0);x.imageSmoothingEnabled=false;x.drawImage(t,0,0,W,H);x.imageSmoothingEnabled=true}
+  if(ov==='space'){x.fillStyle='rgba(0,144,207,.38)';cur.cells.forEach(o=>{if(o.empty)x.fillRect(o.c*cur.cs*k,o.r*cur.cs*k,cur.cs*k-1,cur.cs*k-1)})}
+  if(ov==='align'){x.strokeStyle=MAG;cur.colPk.forEach((p,j)=>{x.lineWidth=j<3?2:1;x.beginPath();x.moveTo((p.i+.5)*k,0);x.lineTo((p.i+.5)*k,H);x.stroke()});cur.rowPk.forEach((p,j)=>{x.lineWidth=j<3?2:1;x.beginPath();x.moveTo(0,(p.i+.5)*k);x.lineTo(W,(p.i+.5)*k);x.stroke()})}
+  if(ov==='weight'){const px=cur.comX*W,py=cur.comY*H;x.strokeStyle='#555';x.lineWidth=1;x.setLineDash([5,4]);x.beginPath();x.moveTo(W/2,0);x.lineTo(W/2,H);x.moveTo(0,H/2);x.lineTo(W,H/2);x.stroke();x.setLineDash([]);
+    x.strokeStyle=MAG;x.lineWidth=2;x.beginPath();x.moveTo(W/2,H/2);x.lineTo(px,py);x.stroke();x.fillStyle=MAG;x.beginPath();x.arc(px,py,8,0,7);x.fill();x.strokeStyle='#fff';x.stroke()}
+  if(ov==='focus'){const mxs=Math.max(...cur.cells.map(o=>o.sal))||1;cur.cells.forEach(o=>{x.fillStyle=`rgba(226,0,122,${(o.sal/mxs)**2*.75})`;x.fillRect(o.c*cur.cs*k,o.r*cur.cs*k,cur.cs*k,cur.cs*k)});
+    x.strokeStyle=MAG;x.lineWidth=3;x.beginPath();x.arc((cur.fc.c+.5)*cur.cs*k,(cur.fc.r+.5)*cur.cs*k,Math.max(18,cur.cs*k*1.6),0,7);x.stroke()}
+}
+const ro=new ResizeObserver(()=>draw());ro.observe($('#stage'));
+
+function render(){
+  if(!cur)return;const s=cur.scores,t=totalOf(s);
+  $('#total').textContent=t;$('#grade').textContent=gradeOf(t);
+  const ord=s.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]),hi=ord[0],lo=ord[6];
+  $('#verdict').textContent=hi[0]-lo[0]<8?`일곱 항목이 고르게 ${lo[0]}–${hi[0]}점입니다.`:`${ga(CATS[hi[1]].n)} 가장 좋고(${hi[0]}점), ${ga(CATS[lo[1]].n)} 가장 약합니다(${lo[0]}점).`;
+  $('#rows').innerHTML=CATS.map((c,i)=>`<li><span class="lab">${c.n}</span><span class="track${s[i]<60?' low':''}"><b style="width:${s[i]}%"></b></span><span class="v num${s[i]<60?' low':''}">${s[i]}</span><span class="wt">× ${weights[i].toFixed(1)}</span></li>`).join('');
+  $('#cards').innerHTML=CATS.map((c,i)=>`<article class="card"><h3>${c.n}${s[i]<60?'<small>보완 필요</small>':''}<span class="num${s[i]<60?' low':''}">${s[i]}</span></h3><p>${c.m}</p><dl>${cur.raw[i].map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>${i===1?`<div class="sw">${cur.pal.slice(0,8).map(o=>`<span title="${hex(o.c)} · ${(o.s*100).toFixed(0)}%" style="background:${hex(o.c)};flex:${Math.max(.3,o.s*10)}"></span>`).join('')}</div>`:''}${s[i]<75?`<p class="tip">${c.tip}</p>`:''}</article>`).join('');
+  $('#fname').textContent=name;
+  renderHist();
+}
+function renderHist(){
+  const tb=$('#hist');
+  if(!hist.length){tb.innerHTML='<tr><td colspan="5" class="empty">아직 기록이 없습니다. 이미지를 올리면 여기에 쌓입니다.</td></tr>';return}
+  tb.innerHTML=hist.map((h,j)=>`<tr><td><img alt="" src="${esc(h.thumb)}"></td><td>${esc(h.name)}<div class="meta">${esc(h.date)}</div></td><td><div class="mini" title="${CATS.map((c,i)=>c.n+' '+h.scores[i]).join(', ')}">${h.scores.map((v,i)=>`<i class="${v<60?'l':''}" style="height:${Math.max(3,v*.3)}px"></i>`).join('')}</div></td><td class="t num">${totalOf(h.scores)}</td><td><button class="x" data-del="${j}" type="button" aria-label="기록 삭제">삭제</button></td></tr>`).join('');
+}
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;hist.splice(+b.dataset.del,1);LS.set('dsc-history-v1',hist);renderHist()});
+
+function renderWeights(){
+  $('#preset').innerHTML=Object.keys(PRESETS).map(k=>`<button type="button" data-p="${k}">${k}</button>`).join('');
+  $('#weights').innerHTML=CATS.map((c,i)=>`<div class="wrow"><label for="w${i}">${c.n}</label><input id="w${i}" type="range" min="0" max="3" step="0.1" value="${weights[i]}"><output id="o${i}">${weights[i].toFixed(1)}</output></div>`).join('');
+}
+renderWeights();
+$('#weights').addEventListener('input',e=>{const i=+e.target.id.slice(1);weights[i]=+e.target.value;$('#o'+i).textContent=weights[i].toFixed(1);LS.set('dsc-weights-v1',weights);render()});
+$('#preset').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;weights=PRESETS[b.dataset.p].slice();LS.set('dsc-weights-v1',weights);renderWeights();render()});
+
+$('#ov').innerHTML=OVS.map(([k,n])=>`<button type="button" data-o="${k}" aria-pressed="${k===ov}">${n}</button>`).join('');
+$('#ov').addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b)return;ov=b.dataset.o;document.querySelectorAll('#ov button').forEach(q=>q.setAttribute('aria-pressed',q.dataset.o===ov));$('#ovnote').textContent=OVS.find(o=>o[0]===ov)[2];draw()});
+
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)}
+function thumb(img){const c=document.createElement('canvas'),s=Math.min(1,96/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}
+function run(img,nm,save){
+  src=img;name=nm;
+  try{cur=analyze(img)}catch(err){toast('이 이미지는 분석할 수 없습니다.');return}
+  render();draw();
+  if(save){const n=new Date(),p=v=>String(v).padStart(2,'0');
+    hist.unshift({name:nm,date:`${n.getFullYear()}-${p(n.getMonth()+1)}-${p(n.getDate())} ${p(n.getHours())}:${p(n.getMinutes())}`,scores:cur.scores,thumb:thumb(img)});
+    hist=hist.slice(0,12);LS.set('dsc-history-v1',hist);renderHist()}
+}
+function load(file){
+  if(!file||!/^image\//.test(file.type)){toast('이미지 파일만 채점할 수 있습니다.');return}
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{run(img,file.name||'붙여넣은 이미지',true);URL.revokeObjectURL(url)};
+  img.onerror=()=>toast('이미지를 열 수 없습니다.');img.src=url;
+}
+$('#file').addEventListener('change',e=>{load(e.target.files[0]);e.target.value=''});
+let dc=0;
+window.addEventListener('dragenter',e=>{e.preventDefault();dc++;document.body.classList.add('dragging')});
+window.addEventListener('dragleave',()=>{if(--dc<=0){dc=0;document.body.classList.remove('dragging')}});
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>{e.preventDefault();dc=0;document.body.classList.remove('dragging');load(e.dataTransfer.files[0])});
+window.addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it)load(it.getAsFile())});
+$('#copy').addEventListener('click',async()=>{if(!cur)return;const s=cur.scores,t=totalOf(s);
+  const txt=`[디자인 채점] ${name}\n총점 ${t}점 (${gradeOf(t)})\n`+CATS.map((c,i)=>`- ${c.n}: ${s[i]}점 (가중치 ${weights[i].toFixed(1)}) · `+cur.raw[i].map(r=>r.join(' ')).join(', ')).join('\n');
+  try{await navigator.clipboard.writeText(txt);toast('결과를 복사했습니다.')}catch(err){toast('복사가 막혀 있습니다.')}});
+
+function sample(){
+  const c=document.createElement('canvas');c.width=800;c.height=1040;const x=c.getContext('2d');
+  x.fillStyle='#f3ede2';x.fillRect(0,0,800,1040);
+  x.fillStyle='#1f3d8f';x.beginPath();x.arc(560,360,250,0,7);x.fill();
+  x.fillStyle='#f26b3a';x.beginPath();x.arc(470,450,120,0,7);x.fill();
+  x.fillStyle='#14161c';x.font='900 128px Archivo, Arial Black, sans-serif';x.fillText('NIGHT',72,770);x.fillText('MARKET',72,890);
+  x.fillStyle='#14161c';x.fillRect(72,120,180,10);
+  x.font='500 30px Archivo, Arial, sans-serif';x.fillText('Riverside Hall',72,180);x.fillText('Sat 18 Jul · 6pm',72,222);
+  x.font='500 24px Archivo, Arial, sans-serif';x.fillStyle='#4a4d57';x.fillText('Food · Records · Prints · Live sets',72,960);
+  x.fillStyle='#f26b3a';x.fillRect(612,930,116,52);x.fillStyle='#fff';x.font='800 24px Archivo, Arial, sans-serif';x.fillText('FREE',636,965);
+  return c;
+}
+const root=document.documentElement,mq=window.matchMedia('(prefers-color-scheme: dark)');
+const isDark=()=>root.dataset.theme?root.dataset.theme==='dark':mq.matches;
+function syncTheme(){const dk=isDark();$('#themeLabel').textContent=dk?'라이트 모드':'다크 모드';$('#theme').setAttribute('aria-pressed',dk);draw()}
+const saved=LS.get('dsc-theme-v1',null);if(saved==='dark'||saved==='light')root.dataset.theme=saved;
+$('#theme').addEventListener('click',()=>{const t=isDark()?'light':'dark';root.dataset.theme=t;LS.set('dsc-theme-v1',t);syncTheme()});
+if(mq.addEventListener)mq.addEventListener('change',syncTheme);
+new MutationObserver(syncTheme).observe(root,{attributes:true,attributeFilter:['data-theme']});
+syncTheme();
+const start=()=>run(sample(),'예시 포스터',false);
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(start,start);
+renderHist();
+}
+</script>
+</body>
+</html>

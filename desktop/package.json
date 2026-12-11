@@ -1,0 +1,45 @@
+{
+  "name": "design-scorer",
+  "productName": "디자인 채점기",
+  "version": "1.0.0",
+  "description": "디자인 이미지를 일곱 항목으로 측정해 총점을 내는 데스크톱 앱",
+  "main": "main.js",
+  "author": "design-scorer",
+  "private": true,
+  "scripts": {
+    "sync": "node -e \"require('fs').copyFileSync('../index.html','app/index.html')\"",
+    "start": "npm run sync && electron .",
+    "dist": "npm run sync && electron-builder --win nsis portable"
+  },
+  "build": {
+    "appId": "local.designscorer.app",
+    "productName": "디자인 채점기",
+    "files": [
+      "main.js",
+      "app/**",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "디자인 채점기",
+      "artifactName": "DesignScorer-Setup-${version}.${ext}"
+    },
+    "executableName": "DesignScorer",
+    "portable": {
+      "artifactName": "DesignScorer-Portable-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}
