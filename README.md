@@ -2,7 +2,9 @@
 
 디자인 이미지를 일곱 항목(대비, 색 조화, 균형, 여백, 복잡도, 정렬, 위계)으로 픽셀 단위 측정해 항목별 점수와 가중 평균 총점을 내는 도구입니다. 이미지는 브라우저 또는 앱 안에서만 분석되고 외부로 전송되지 않습니다.
 
-- 내려받기: [Releases](https://github.com/chobuhyeon-cmyk/design-scorer/releases)
+- 다운로드 페이지: https://design-scorer.vercel.app
+- 웹 버전: https://design-scorer.vercel.app/app/
+- 실행 파일: [Releases](https://github.com/chobuhyeon-cmyk/design-scorer/releases)
 
 ## 폴더 구성
 
